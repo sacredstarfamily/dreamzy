@@ -4,7 +4,7 @@ export type UserType = {
     last_name:string,
     username:string,
     email:string,
-    dateCreated:string
+    dateCreated?:string
 }
 export type UserFormDataType = {
     first_name:string,
@@ -27,6 +27,8 @@ export type DreamType = {
     dream_date:string,
     keywords:string[]|undefined,
     likes:number|undefined
+    who_liked?:string[],
+    interpretations?:InterpretationType[]
 }
 export type DreamFormDataType = {
     dream:string,
@@ -40,7 +42,9 @@ export type InterpretationType = {
     id:number,
     interpretation:string,
     dream_id:number,
-    user_id:number
+    user_id?:number,
+    interpreter_id?:number,
+    log_date?:string
 
 }
 export type InterpretationFormDataType = {

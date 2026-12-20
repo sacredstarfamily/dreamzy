@@ -28,3 +28,35 @@ export default {
 - Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
 - Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
 - Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+
+
+## Dreamzy journal
+
+The React client uses the original Dreamzy cloud logo and the Flask API configured by
+`VITE_API_URL` (default: `https://dreamzyapi.onrender.com`).
+The journal is private by default, with a separate public Discover feed. Sleep-window
+statistics use the recorded start and end clock times, not measured sleep.
+
+### Checks
+
+```sh
+npm ci
+npm run lint
+node --test tests/sleep.test.mjs
+npm run build
+```
+
+An optional browser smoke test uses a mocked API, so it does not create accounts
+or dreams in production:
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+npm run preview -- --host 127.0.0.1 --port 4173
+# In another terminal:
+python tests/browser_smoke.py
+```
+
+Set `DREAMZY_TEST_URL` to test a different preview server. The smoke test assumes
+the default API URL. Set `DREAMZY_SCREENSHOTS` to a local directory to save
+desktop, journal and mobile screenshots.

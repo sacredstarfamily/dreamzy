@@ -47,7 +47,7 @@ const apiClientBasicAuth = (username:string, password:string) => makeClient({
     baseURL: baseURL,
     timeout,
     headers: {
-        Authorization: 'Basic ' + btoa(username + ':' + password)
+        Authorization: 'Basic ' + btoa(Array.from(new TextEncoder().encode(username + ':' + password), char => String.fromCharCode(char)).join(''))
     }
 })
 const apiClientTokenAuth = (token:string) => makeClient({
@@ -156,6 +156,15 @@ async function getDreamById(token:string, dreamId:number): Promise<APIResponse<D
     return { data, error }
 
 }
+async function getPublicDreamById(token:string, dreamId:number): Promise<APIResponse<DreamType>> {
+    try {
+        const response = await apiClientTokenAuth(token).get(publicDreamsEndpoint + '/' + dreamId);
+        return { data: response.data, status: response.status };
+    } catch (err) {
+        return { error: requestError(err), status: axios.isAxiosError(err) ? err.response?.status : undefined };
+    }
+}
+
 async function createDream(token:string, dream:DreamFormDataType): Promise<APIResponse<DreamType>> {
     let data;
     let error;
@@ -297,6 +306,7 @@ export {
     getUserDreams,
     createDream,
     getDreamById,
+    getPublicDreamById,
     editDreamById,
     deleteDreamById,
     addInterpretation,
@@ -308,4 +318,5 @@ export {
     sendMessage,
     getMessages
 }
+
 

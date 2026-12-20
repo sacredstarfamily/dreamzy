@@ -1,107 +1,49 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { getDreamById, deleteDreamById, editDreamById } from '../lib/apiWrapper';
-import Button from 'react-bootstrap/Button';
-import Card from 'react-bootstrap/Card';
-import Form from 'react-bootstrap/Form';
-import Modal from 'react-bootstrap/Modal';
-import { UserType } from '../types';
-import { DreamFormDataType, CategoryType } from '../types';
-
-type EditDreamProps = {
-    flashMessage: (message:string, category:CategoryType) => void
-    currentUser: UserType|null
-   
-}
-
-export default function EditDream({ flashMessage, currentUser }: EditDreamProps) {
-    const { dreamId } = useParams();
-    const navigate = useNavigate();
-
-    const [dreamToEditData, setDreamToEditData] = useState<DreamFormDataType>({id: 0,dream: '', isPublic: 'PRIVATE', sleepStart: '',sleepEnd:'', keywords: ['']})
-    const [showModal, setShowModal] = useState(false);
-
-    const openModal = () => setShowModal(true);
-    const closeModal = () => setShowModal(false);
-    
-    useEffect(() => {
-        let active = true;
-        const token = localStorage.getItem('token');
-        if (token && currentUser) {
-            getDreamById(token, Number(dreamId)).then(response => {
-                if (!active || localStorage.getItem('token') !== token) return;
-                if (response.data) {
-                    const dream = response.data;
-                    setDreamToEditData({id: dream.id, dream: dream.dream, isPublic: dream.isPublic, sleepStart: dream.sleepStart, sleepEnd: dream.sleepEnd, keywords: dream.keywords ?? []});
-                } else {
-                    flashMessage(response.error || 'Could not find this dream.', 'danger');
-                    navigate('/');
-                }
-            });
-        }
-        return () => { active = false; };
-    }, [dreamId, currentUser, flashMessage, navigate]);
-
-    const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        setDreamToEditData({...dreamToEditData, [event.target.name]:event.target.value })
+import { useEffect,useState } from 'react';
+import { Link,useNavigate,useParams } from 'react-router-dom';
+import { Button,Modal } from 'react-bootstrap';
+import { getDreamById,deleteDreamById,editDreamById } from '../lib/apiWrapper';
+import { UserType,DreamFormDataType,CategoryType } from '../types';
+import DreamForm from '../components/DreamForm';
+import EmptyState from '../components/EmptyState';
+type Props={flashMessage:(message:string,category:CategoryType)=>void;currentUser:UserType|null};
+export default function EditDream({flashMessage,currentUser}:Props) {
+    const {dreamId}=useParams();const navigate=useNavigate();
+    const [dream,setDream]=useState<DreamFormDataType|null>(null);
+    const [error,setError]=useState('');
+    const [show,setShow]=useState(false);const [deleting,setDeleting]=useState(false);
+    useEffect(()=>{
+        let active=true;setDream(null);setError('');
+        const token=localStorage.getItem('token');
+        if(!token||!currentUser)return;
+        const id=Number(dreamId);
+        if(!Number.isSafeInteger(id)||id<=0){setError('Invalid dream ID.');return;}
+        getDreamById(token,id).then(r=>{
+            if(!active||localStorage.getItem('token')!==token)return;
+            if(r.data&&r.data.user_id===currentUser.id){const d=r.data;setDream({id:d.id,dream:d.dream,isPublic:d.isPublic,sleepStart:d.sleepStart||'',sleepEnd:d.sleepEnd||'',keywords:d.keywords||[]});}
+            else setError(r.error||'This dream could not be opened.');
+        });return()=>{active=false;};
+    },[dreamId,currentUser]);
+    async function save(data:DreamFormDataType){
+        const token=localStorage.getItem('token');if(!token||!dream)return false;
+        const r=await editDreamById(token,dream.id,data);
+        if(localStorage.getItem('token')!==token)return false;
+        if(r.error||!r.data){flashMessage(r.error||'Unable to save changes.','danger');return false;}
+        flashMessage('Dream updated.','success');navigate('/dreams');return true;
     }
-
-    const handleFormSubmit = async (event: React.FormEvent) => {
-        event.preventDefault();
-        const token = localStorage.getItem('token') || ''
-        const response = await editDreamById(token,parseInt(dreamId!), dreamToEditData);
-        if (response.error){
-            flashMessage(response.error, 'danger')
-        } else {
-            flashMessage(`${response.data?.dream} has been updated`, 'success');
-            navigate('/')
-        }
+    async function remove(){
+        const token=localStorage.getItem('token');if(!token||!dream||deleting)return;
+        setDeleting(true);try{
+            const r=await deleteDreamById(token,dream.id);
+            if(localStorage.getItem('token')!==token)return;
+            if(r.error)flashMessage(r.error,'danger');else{setShow(false);flashMessage('Dream deleted.','success');navigate('/dreams');}
+        }finally{setDeleting(false);}
     }
-
-    const handleDeleteClick = async () => {
-        const token = localStorage.getItem('token') || '';
-        const response = await deleteDreamById( token,parseInt(dreamId!));
-        if (response.error){
-            flashMessage(response.error, 'danger')
-        } else {
-            flashMessage(`${response.data}`, 'primary')
-            navigate('/')
-        }
-    }
-
-    if (!currentUser || !dreamToEditData.id || dreamToEditData.id !== Number(dreamId)) return null;
-    return (
-        <>
-            <Card className='my-3'>
-                <Card.Body>
-                    <h3 className="text-center">Edit Dream</h3>
-                    <Form onSubmit={handleFormSubmit}>
-                        <Form.Label>Dream</Form.Label>
-                        <Form.Control name='dream' placeholder='Edit Dream' value={dreamToEditData.dream} onChange={handleInputChange} />
-                        <Form.Label>What time you went to sleep</Form.Label>
-                        <Form.Control as='textarea' name='sleepStart' placeholder='Edit Question Answer' value={dreamToEditData.sleepStart} onChange={handleInputChange} />
-                        <Form.Control as='select' name='isPublic' value={dreamToEditData.isPublic} onChange={handleInputChange}>
-                        <option value='PRIVATE'>Private</option>
-                        <option value='EXCLUSIVE'>Exclusive</option>
-                        <option value='PUBLIC'>Public</option>
-                        </Form.Control>
-                        <Button className='mt-3 w-50' variant='info' type='submit'>Edit Dream</Button>
-                        <Button className='mt-3 w-50' variant='danger' onClick={openModal}>Delete Dream</Button>
-                    </Form>
-                </Card.Body>
-            </Card>
-            <Modal show={showModal} onHide={closeModal}>
-                <Modal.Header closeButton>
-                    <Modal.Title>Delete {dreamToEditData.id}?</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    Are you sure you want to delete {dreamToEditData.id}? This action cannot be undone.
-                </Modal.Body>
-                <Modal.Footer>
-                    <Button variant='secondary' onClick={closeModal}>Close</Button>
-                    <Button variant='danger' onClick={handleDeleteClick}>Delete Dream</Button>
-                </Modal.Footer>
-            </Modal>
-        </>
-    )
+    if(error)return <EmptyState title="Dream unavailable" description={error}><Link to="/dreams" className="btn btn-outline-primary">Back to journal</Link></EmptyState>;
+    if(!dream)return <div role="status" className="empty">Loading dream…</div>;
+    return <div className="narrow">
+        <Link to="/dreams" className="subtle d-inline-block mb-3"><i className="bi bi-arrow-left me-2"/>Back to journal</Link>
+        <DreamForm key={dream.id} initial={dream} editing addNewDream={save} onCancel={()=>navigate('/dreams')}/>
+        <div className="panel"><h3>Delete dream</h3><p>Permanently remove this entry from your journal.</p><Button variant="danger" onClick={()=>setShow(true)}>Delete dream</Button></div>
+        <Modal show={show} onHide={()=>!deleting&&setShow(false)} data-bs-theme="dark"><Modal.Header closeButton={!deleting}><Modal.Title>Delete this dream?</Modal.Title></Modal.Header><Modal.Body>This action cannot be undone.</Modal.Body><Modal.Footer><Button variant="secondary" disabled={deleting} onClick={()=>setShow(false)}>Cancel</Button><Button variant="danger" disabled={deleting} onClick={remove}>{deleting?'Deleting…':'Delete dream'}</Button></Modal.Footer></Modal>
+    </div>;
 }
