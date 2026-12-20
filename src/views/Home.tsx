@@ -28,7 +28,7 @@ export default function Home({currentUser, isLoggedIn, flashMessage}:HomeProps) 
     useEffect(() => {
         async function getDreams(){
             const token = localStorage.getItem('token');
-            if(token){
+            if(token && isLoggedIn){
             const response = await getAllDreams(token);
             if (response.data){
                 setDreams(response.data);
@@ -37,11 +37,11 @@ export default function Home({currentUser, isLoggedIn, flashMessage}:HomeProps) 
                 console.log(response.error)
             }
         } else {
-            console.log('no token found')
+            setDreams([]);
         }
     }
         getDreams();
-    }, [fetchDreams])
+    }, [fetchDreams, isLoggedIn])
     const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
 
         const sortFunctions:Sorting = {
@@ -101,7 +101,7 @@ export default function Home({currentUser, isLoggedIn, flashMessage}:HomeProps) 
         </Row>}
       {isLoggedIn && <Button className="w-100 mt-5 addDreamBtn"onClick={()=>{setShowForm(!showForm)}}>Create Dream</Button>}
       {showForm && <DreamForm addNewDream={addNewDream} />}
-      {dreams.filter(dream => dream.dream.toLowerCase().includes(searchTerm.toLowerCase())).map( p => <DreamCard key={p.id} dream={p} currentUser={currentUser} /> )}
+      {isLoggedIn && dreams.filter(dream => dream.dream.toLowerCase().includes(searchTerm.toLowerCase())).map( p => <DreamCard key={p.id} dream={p} currentUser={currentUser} /> )}
         </>
     )
     
