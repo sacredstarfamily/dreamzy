@@ -97,3 +97,69 @@ textarea.form-control { resize: vertical; line-height: 1.6; }
 .form-select { color-scheme: dark; }
 .stats-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
 @media(max-width:600px){.stats-grid{grid-template-columns: repeat(2,minmax(0,1fr));}.hero-art{min-height:210px;}.stat{padding:.9rem;}}
+
+/* The original Dreamzy counting-sheep scene, restored as a responsive dream cloud. */
+.dream-scene {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 425px);
+  aspect-ratio: 1.16;
+  background: #f7ffff;
+  border-radius: 45% 48% 37% 42% / 38% 42% 39% 40%;
+  box-shadow: 0 20px 65px #020e22a0, 0 0 38px #56edee26;
+  border: 1px solid #ffffff99;
+}
+.dream-scene-sheep {
+  position: absolute;
+  width: 89%;
+  height: auto;
+  top: -2%;
+  left: 5.5%;
+  mix-blend-mode: multiply;
+}
+.dream-scene-sleeper {
+  position: absolute;
+  width: 100%;
+  height: auto;
+  bottom: -10%;
+  left: 0;
+}
+.dream-scene-logo {
+  position: absolute;
+  width: 64%;
+  height: auto;
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  border-radius: 50%;
+}
+.animation-toggle {
+  appearance: none;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .35rem;
+  margin-top: .8rem;
+  padding: .2rem .65rem;
+  border: 1px solid #345674;
+  border-radius: 2rem;
+  color: var(--muted);
+  background: #102038;
+  font-size: .75rem;
+}
+.animation-toggle:hover { color: var(--cyan); border-color: var(--cyan); }
+.discovery-heading { align-items: center; }
+.discovery-copy { flex: 1 1 450px; }
+.hero-art-compact { flex: 0 1 220px; width: 220px; min-height: 0; }
+.hero-art-compact .dream-scene { width: 200px; }
+.hero-art-compact .hero-star { display: none; }
+.hero-art-compact::before, .hero-art-compact::after { display: none; }
+@media(max-width: 850px) {
+  .hero-art:not(.hero-art-compact) .dream-scene { max-width: 330px; }
+}
+@media(max-width: 600px) {
+  .hero-art:not(.hero-art-compact) .dream-scene { max-width: 300px; }
+  .hero-art-compact { width: 160px; flex-basis: 160px; margin-inline: auto; }
+  .hero-art-compact .dream-scene { width: 160px; }
+}

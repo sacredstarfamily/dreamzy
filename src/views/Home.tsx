@@ -44,7 +44,12 @@ export default function Home({currentUser,isLoggedIn,flashMessage}:HomeProps) {
     if (!isLoggedIn) return <Landing/>;
     if (!currentUser) return <div className="empty" role="status"><h2>Connecting to your account…</h2><p>Your journal will be available when your session is verified.</p></div>;
     return <>
-        <header className="page-heading"><div><span className="eyebrow"><i className="bi bi-stars" aria-hidden="true"/> Dream community</span><h1>Discover dreams</h1><p>Explore experiences shared by other dreamers, or record a dream of your own.</p></div><div className="actions"><Link to="/dreams" className="btn btn-outline-primary">My journal</Link><Button onClick={()=>setShowForm(v=>!v)}>{showForm ? 'Close editor' : '+ New dream'}</Button></div></header>
+        <header className="page-heading discovery-heading">
+            <div className="discovery-copy"><span className="eyebrow"><i className="bi bi-stars" aria-hidden="true"/> Dream community</span><h1>Discover dreams</h1><p>Explore experiences shared by other dreamers, or record a dream of your own.</p>
+                <div className="actions mt-3"><Link to="/dreams" className="btn btn-outline-primary">My journal</Link><Button onClick={()=>setShowForm(v=>!v)}>{showForm ? 'Close editor' : '+ New dream'}</Button></div>
+            </div>
+            <AnimatedLogoCard compact/>
+        </header>
         {showForm && <DreamForm addNewDream={addNewDream} onCancel={()=>setShowForm(false)}/>}
         <DreamCollection {...feed} currentUser={currentUser} flashMessage={flashMessage}/>
     </>;
