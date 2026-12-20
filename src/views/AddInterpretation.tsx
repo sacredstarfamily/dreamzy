@@ -1,75 +1,32 @@
-import React, {useState, useEffect} from 'react';
-import { DreamType, UserType, CategoryType, InterpretationFormDataType } from '../types/index';
-import { useNavigate, useParams } from 'react-router-dom';
-import DreamCard from '../components/DreamCard';
+import {useState} from 'react';
+import {Link,useNavigate,useParams} from 'react-router-dom';
+import {Button,Form} from 'react-bootstrap';
+import {UserType,CategoryType} from '../types';
 import {addInterpretation} from '../lib/apiWrapper';
-import Form from 'react-bootstrap/Form';
-import Button from 'react-bootstrap/Button';
-import { getAllDreams } from '../lib/apiWrapper';
-type InterpretationProps = {
-    currentUser: UserType|null,
-    flashMessage: (newMessage:string, newCategory:CategoryType) => void,
-    
-}
-export default function AddInterpretation({currentUser, flashMessage}: InterpretationProps){
-    const { dreamId } = useParams();
-    const navigate = useNavigate();
-    const [interpretationData, setInterpretationData] = useState<InterpretationFormDataType>({interpretation: '', dreamId: parseInt(dreamId!)})
-    const [dreamToAddIData, setDreamToAddIData] = useState<DreamType|undefined>(undefined)
-    
-    const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        setInterpretationData({...interpretationData, [event.target.name]:event.target.value })
-        console.log(interpretationData)
+import DreamCard from '../components/DreamCard';
+import EmptyState from '../components/EmptyState';
+import {useDreamDetail} from '../lib/useDreamDetail';
+type Props={currentUser:UserType|null;flashMessage:(message:string,category:CategoryType)=>void};
+export default function AddInterpretation({currentUser,flashMessage}:Props){
+    const {dreamId}=useParams();const navigate=useNavigate();
+    const {dream,error}=useDreamDetail(dreamId,currentUser);
+    const [value,setValue]=useState('');const [pending,setPending]=useState(false);
+    async function submit(e:React.FormEvent){
+        e.preventDefault();const token=localStorage.getItem('token');
+        if(!token||!dream||!value.trim()||pending)return;
+        setPending(true);try{
+            const r=await addInterpretation(token,{dreamId:dream.id,interpretation:value.trim()});
+            if(localStorage.getItem('token')!==token)return;
+            if(r.error||!r.data)flashMessage(r.error||'Unable to save interpretation.','danger');
+            else{flashMessage('Interpretation added.','success');navigate(`/interpretations/${dream.id}`);}
+        }finally{setPending(false);}
     }
-    const handleFormSubmit = async (event: React.FormEvent) => {
-        event.preventDefault();
-        const token = localStorage.getItem('token') || '';
-        const response = await addInterpretation(token, interpretationData);
-        if (response.error){
-            flashMessage(response.error, 'danger')
-        } else {
-            flashMessage(`${response.data?.interpretation} has been added`, 'success');
-           navigate('/')
-        }
-    }
-    useEffect( () => {
-        async function getDreams(){
-            const token = localStorage.getItem('token') || '';
-            if(token){
-            const response = await getAllDreams(token);
-            if (response.data){
-                const dreams = response.data
-                const dream = dreams.find((q) => q.id === parseInt(dreamId!));
-                
-                console.log(dream);
-                    setDreamToAddIData(dream)
-                
-            } else if(response.error){
-                flashMessage(response.error, 'danger');
-                navigate('/')
-            } else {
-                flashMessage("Something went wrong", 'warning')
-                navigate('/')
-            }
-        } else { 
-            flashMessage('No token found', 'danger')
-        }
-        
-        }
-
-        getDreams()
-    }, [dreamId, currentUser, flashMessage, navigate] )
-    return (
-        <>
-        <h1 className="text-center">Add Interpretation</h1>
-        {dreamToAddIData && <DreamCard dream={dreamToAddIData} currentUser={currentUser!}/> }
-        <Form onSubmit={handleFormSubmit}>
-            <Form.Group>
-                <Form.Label>Interpretation</Form.Label>
-                <Form.Control as='textarea' rows={3} name='interpretation' value={interpretationData.interpretation} onChange={handleInputChange} />
-            </Form.Group>
-            <Button variant='primary' type='submit'>Submit Interpretation</Button>
-        </Form>
-        </>
-    )
+    if(error)return <EmptyState title="Dream unavailable" description={error}><Link className="btn btn-outline-primary" to="/">Back to discover</Link></EmptyState>;
+    if(!dream)return <div className="empty" role="status">Loading dream…</div>;
+    return <div className="narrow">
+        <Link className="subtle d-inline-block mb-3" to={`/interpretations/${dream.id}`}><i className="bi bi-arrow-left me-2"/>Back to interpretations</Link>
+        <h1>Interpret a dream</h1><p>Offer a thoughtful personal perspective, rather than a definitive meaning.</p>
+        <DreamCard dream={dream} currentUser={currentUser} flashMessage={flashMessage} full/>
+        <Form className="panel mt-3" onSubmit={submit}><Form.Group controlId="interpretation"><Form.Label>Your interpretation</Form.Label><Form.Control as="textarea" rows={5} required maxLength={6000} value={value} onChange={e=>setValue(e.target.value)} placeholder="What themes or symbols stood out to you?"/></Form.Group><Button className="mt-3" type="submit" disabled={pending||!value.trim()}>{pending?'Submitting…':'Submit interpretation'}</Button></Form>
+    </div>;
 }

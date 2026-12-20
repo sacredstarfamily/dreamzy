@@ -1,98 +1,55 @@
-import React, {useEffect, useState} from 'react';
-import { UserType, CategoryType, UserFormDataType } from '../types/index';
-import Button from 'react-bootstrap/Button';
-import Modal from 'react-bootstrap/Modal';
-import Form from 'react-bootstrap/Form';
-import Card from 'react-bootstrap/Card';
-import {useNavigate} from 'react-router-dom';
-import { updateUserData, deleteUserData } from '../lib/apiWrapper';
-
-
-type ProfileProps = {
-    currentUser: UserType|null,
-    flashMessage: (newMessage:string|undefined, newCategory:CategoryType|undefined) => void,
-    isLoggedIn: boolean,
-}
-export default function Profile({currentUser, flashMessage}: ProfileProps){
-    const [showModal, setShowModal] = useState(false);
-    const [newUserData, setNewUserData] = useState<UserType>({username:'' , email: '', first_name: '', last_name: '', id: 0, dateCreated: ''});
-    const openModal = () => setShowModal(true);
-    const closeModal = () => setShowModal(false);
-    const navigate = useNavigate();
-    useEffect(() => {
-        {currentUser && setNewUserData({username: currentUser.username, email: currentUser.email, first_name: currentUser.first_name, last_name: currentUser.last_name, id: currentUser.id, dateCreated: currentUser.dateCreated})}
-    }, [currentUser])
-    const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        setNewUserData({...newUserData, [event.target.name]:event.target.value })
+import {useEffect,useState} from 'react';
+import { UserType,CategoryType } from '../types';
+import {Button,Form,Modal} from 'react-bootstrap';
+import { useNavigate } from 'react-router-dom';
+import {updateUserData,deleteUserData} from '../lib/apiWrapper';
+import {WalletMultiButton,WalletDisconnectButton} from '@solana/wallet-adapter-react-ui';
+type Props={currentUser:UserType|null;flashMessage:(message:string,category:CategoryType)=>void;onUpdated:(user:UserType)=>void;onDeleted:()=>void};
+export default function Profile({currentUser,flashMessage,onUpdated,onDeleted}:Props){
+    const [user,setUser]=useState(currentUser);
+    const [show,setShow]=useState(false);const [pending,setPending]=useState(false);const [deleting,setDeleting]=useState(false);
+    const navigate=useNavigate();
+    useEffect(()=>setUser(currentUser),[currentUser]);
+    function update(field:string,value:string){setUser(u=>u?{...u,[field]:value}:u);}
+    async function save(e:React.FormEvent){
+        e.preventDefault();const token=localStorage.getItem('token');if(!token||!user||pending)return;
+        setPending(true);try{
+            const {username,email,first_name,last_name}=user;
+            const r=await updateUserData(token,{username,email,first_name,last_name});
+            if(localStorage.getItem('token')!==token)return;
+            if(r.error||!r.data)flashMessage(r.error||'Profile could not be updated.','danger');
+            else{onUpdated(r.data);flashMessage('Profile updated.','success');}
+        }finally{setPending(false);}
     }
-    const handleFormSubmit = async (event: React.FormEvent) => {
-        event.preventDefault();
-        const token = localStorage.getItem('token');
-        const updatedUserData:Partial<UserFormDataType> = {
-            username: newUserData.username,
-            email: newUserData.email,
-            first_name: newUserData.first_name,
-            last_name: newUserData.last_name,
-            
-        }
-        const response = await updateUserData(token!, updatedUserData);
-        if (response.error){
-            flashMessage(response.error, 'danger')
-        } else {
-            flashMessage(`${response.data?.first_name} has been updated`, 'success');
-            navigate('/')
-        }
+    async function remove(){
+        const token=localStorage.getItem('token');if(!token||deleting)return;
+        setDeleting(true);try{
+            const r=await deleteUserData(token);
+            if(localStorage.getItem('token')!==token)return;
+            if(r.error)flashMessage(r.error,'danger');else{onDeleted();navigate('/');flashMessage('Your account has been deleted.','success');}
+        }finally{setDeleting(false);}
     }
-    const handleDeleteClick = async () => {
-        const token = localStorage.getItem('token');
-        const response = await deleteUserData(token!);
-        if (response.error){
-            flashMessage(response.error, 'danger')
-        } else {
-            flashMessage(`${response.data}`, 'primary')
-            navigate('/')
-        }
-    }
-
-    return (
-        <>
-        <Card className='my-3'>
-        <Card.Body>
-        <h1>Profile</h1>
-        <Form onSubmit={handleFormSubmit}>
-            <Form.Group>
-                <Form.Label>Username</Form.Label>
-                <Form.Control type='text'name='username' value={newUserData?.username} onChange={handleInputChange} />
-            </Form.Group>
-            <Form.Group>
-                <Form.Label>Email</Form.Label>
-                <Form.Control type='email' name='email'value={newUserData?.email} onChange={handleInputChange} />
-            </Form.Group>
-            <Form.Group>
-                <Form.Label>First Name</Form.Label>
-                <Form.Control type='text' name='first_name' value={newUserData?.first_name} onChange={handleInputChange} />
-            </Form.Group>
-            <Form.Group>
-                <Form.Label>Last Name</Form.Label>
-                <Form.Control type='text' name='last_name' value={newUserData?.last_name} onChange={handleInputChange} />
-            </Form.Group>
-            <Button variant='primary' type='submit'>Update</Button>
-            <Button variant='danger' onClick={openModal}>Delete</Button>
-        </Form>
-        </Card.Body>
-        </Card>
-        <Modal show={showModal} onHide={closeModal}>
-                <Modal.Header closeButton>
-                    <Modal.Title>Delete {newUserData?.first_name}?</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    Are you sure you want to delete {newUserData?.username}? This action cannot be undone.
-                </Modal.Body>
-                <Modal.Footer>
-                    <Button variant='secondary' onClick={closeModal}>Close</Button>
-                    <Button variant='danger' onClick={handleDeleteClick}>Delete Account</Button>
-                </Modal.Footer>
-            </Modal>
-        </>
-    )
+    if(!user||!currentUser)return null;
+    return <>
+        <header className="page-heading"><div><h1>My profile</h1><p>Manage your Dreamzy account and connected wallet.</p></div></header>
+        <div className="profile-layout">
+            <section className="panel">
+                <div className="d-flex gap-3 align-items-center mb-4"><span className="avatar">{(currentUser.first_name[0]||'D').toUpperCase()}{(currentUser.last_name[0]||'').toUpperCase()}</span><div><h2 className="mb-1">{currentUser.first_name} {currentUser.last_name}</h2><p className="subtle mb-0">@{currentUser.username} · User ID #{currentUser.id}</p></div></div>
+                <Form onSubmit={save}>
+                    <div className="form-grid mb-3">
+                        <Form.Group controlId="profile-first"><Form.Label>First name</Form.Label><Form.Control required maxLength={254} value={user.first_name} onChange={e=>update('first_name',e.target.value)}/></Form.Group>
+                        <Form.Group controlId="profile-last"><Form.Label>Last name</Form.Label><Form.Control required maxLength={254} value={user.last_name} onChange={e=>update('last_name',e.target.value)}/></Form.Group>
+                    </div>
+                    <Form.Group controlId="profile-username" className="form-group"><Form.Label>Username</Form.Label><Form.Control required maxLength={254} value={user.username} onChange={e=>update('username',e.target.value)}/></Form.Group>
+                    <Form.Group controlId="profile-email" className="form-group"><Form.Label>Email</Form.Label><Form.Control required maxLength={254} type="email" value={user.email} onChange={e=>update('email',e.target.value)}/></Form.Group>
+                    <Button type="submit" disabled={pending}>{pending?'Saving…':'Save profile'}</Button>
+                </Form>
+            </section>
+            <div className="d-grid gap-3">
+                <section className="panel"><h2>Solana wallet</h2><p>Connect your existing wallet on Solana Devnet.</p><div className="d-flex flex-wrap gap-2"><WalletMultiButton/><WalletDisconnectButton/></div></section>
+                <section className="panel"><h2>Delete account</h2><p>Permanently delete your account and its associated data. This cannot be undone.</p><Button variant="danger" onClick={()=>setShow(true)}>Delete account</Button></section>
+            </div>
+        </div>
+        <Modal show={show} onHide={()=>!deleting&&setShow(false)} data-bs-theme="dark"><Modal.Header closeButton={!deleting}><Modal.Title>Delete your account?</Modal.Title></Modal.Header><Modal.Body>This will permanently remove your Dreamzy account. You cannot undo this action.</Modal.Body><Modal.Footer><Button variant="secondary" disabled={deleting} onClick={()=>setShow(false)}>Cancel</Button><Button variant="danger" disabled={deleting} onClick={remove}>{deleting?'Deleting…':'Delete account'}</Button></Modal.Footer></Modal>
+    </>;
 }
