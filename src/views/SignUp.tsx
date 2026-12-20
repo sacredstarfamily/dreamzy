@@ -5,6 +5,7 @@ import Form from 'react-bootstrap/Form';
 import InputGroup from 'react-bootstrap/InputGroup';
 import { UserFormDataType, CategoryType } from '../types';
 import { register } from '../lib/apiWrapper';
+import { useNavigate } from 'react-router-dom';
 
 
 type SignUpProps = {
@@ -12,7 +13,8 @@ type SignUpProps = {
     logUserIn: () => void,
 }
 
-export default function SignUp({flashMessage, logUserIn}: SignUpProps) {
+export default function SignUp({flashMessage}: SignUpProps) {
+    const navigate = useNavigate();
     const [userFormData, setUserFormData] = useState<UserFormDataType>(
         {
             first_name: '',
@@ -25,6 +27,7 @@ export default function SignUp({flashMessage, logUserIn}: SignUpProps) {
     )
 
     const [seePassword, setSeePassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setUserFormData({...userFormData, [e.target.name]: e.target.value })
@@ -33,19 +36,19 @@ export default function SignUp({flashMessage, logUserIn}: SignUpProps) {
     const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        console.log(userFormData);
-
-        // eslint-disable-next-line prefer-const
-        let response = await register(userFormData);
-        if (response.error){
-            console.error(response.error);
-            flashMessage(response.error, 'danger')
-        } else {
-            // eslint-disable-next-line prefer-const
-            let newUser = response.data!
-            logUserIn();
-            flashMessage(`Congrats ${newUser.first_name} ${newUser.last_name} has been created with the username ${newUser.username}`, 'success')
-            //console.log(`Congrats ${newUser.firstName} ${newUser.lastName} has been created with the username ${newUser.username}`)
+        if (isSubmitting || disableSubmit) return;
+        setIsSubmitting(true);
+        try {
+            const response = await register(userFormData);
+            if (!response.data) {
+                flashMessage(response.error || 'Unable to create your account. Please try again.', 'danger');
+                return;
+            }
+            const newUser = response.data;
+            flashMessage(`Account created for ${newUser.username}. Please log in.`, 'success');
+            navigate('/login');
+        } finally {
+            setIsSubmitting(false);
         }
     }
 
@@ -83,7 +86,7 @@ export default function SignUp({flashMessage, logUserIn}: SignUpProps) {
                             <InputGroup.Text onClick={() => setSeePassword(!seePassword)}><i className={seePassword ? 'bi bi-eye-slash' : 'bi bi-eye'}></i></InputGroup.Text>
                         </InputGroup>
 
-                        <Button type='submit' variant='outline-primary' className='w-100 mt-3' disabled={disableSubmit}>Create New User</Button>
+                        <Button type='submit' variant='outline-primary' className='w-100 mt-3' disabled={disableSubmit || isSubmitting}>{isSubmitting ? 'Creating account…' : 'Create New User'}</Button>
                     </Form>
                 </Card.Body>
             </Card>

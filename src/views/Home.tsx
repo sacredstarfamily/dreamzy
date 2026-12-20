@@ -26,22 +26,23 @@ export default function Home({currentUser, isLoggedIn, flashMessage}:HomeProps) 
     const [fetchDreams, setFetchDreams] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     useEffect(() => {
-        async function getDreams(){
-            const token = localStorage.getItem('token');
-            if(token){
-            const response = await getAllDreams(token);
-            if (response.data){
-                setDreams(response.data);
-                console.log(response.data);
-            } else {
-                console.log(response.error)
-            }
-        } else {
-            console.log('no token found')
+        let active = true;
+        setDreams([]);
+        if (!isLoggedIn || !currentUser) {
+            setShowForm(false);
+            return;
         }
-    }
+        async function getDreams() {
+            const token = localStorage.getItem('token');
+            if (!token) return;
+            const response = await getAllDreams(token);
+            if (!active || localStorage.getItem('token') !== token) return;
+            if (response.data) setDreams(response.data);
+            else if (response.error) flashMessage(response.error, 'warning');
+        }
         getDreams();
-    }, [fetchDreams])
+        return () => { active = false; };
+    }, [fetchDreams, isLoggedIn, currentUser, flashMessage]);
     const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
 
         const sortFunctions:Sorting = {
@@ -60,14 +61,15 @@ export default function Home({currentUser, isLoggedIn, flashMessage}:HomeProps) 
     }
     const addNewDream = async (newDreamData:DreamFormDataType) => {
         const token = localStorage.getItem('token');
-        const response = await createDream(token!, newDreamData);
+        if (!token || !currentUser) return;
+        const response = await createDream(token, newDreamData);
+        if (localStorage.getItem('token') !== token) return;
         if(response.error){
          flashMessage(response.error, 'danger')
         } else {
-         console.log(response);
-         flashMessage(`${response.data!.dream_date} has been added`, 'success');
+         flashMessage('Your dream has been added', 'success');
          setShowForm(false);
-         setFetchDreams(!fetchDreams);
+         setFetchDreams(value => !value);
         }
      }
     return (
@@ -100,8 +102,8 @@ export default function Home({currentUser, isLoggedIn, flashMessage}:HomeProps) 
             </Col>
         </Row>}
       {isLoggedIn && <Button className="w-100 mt-5 addDreamBtn"onClick={()=>{setShowForm(!showForm)}}>Create Dream</Button>}
-      {showForm && <DreamForm addNewDream={addNewDream} />}
-      {dreams.filter(dream => dream.dream.toLowerCase().includes(searchTerm.toLowerCase())).map( p => <DreamCard key={p.id} dream={p} currentUser={currentUser} /> )}
+      {isLoggedIn && currentUser && showForm && <DreamForm addNewDream={addNewDream} />}
+      {isLoggedIn && currentUser && dreams.filter(dream => dream.dream.toLowerCase().includes(searchTerm.toLowerCase())).map( p => <DreamCard key={p.id} dream={p} currentUser={currentUser} /> )}
         </>
     )
     

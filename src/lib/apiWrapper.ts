@@ -10,25 +10,49 @@ import {
     TokenType,
  } from '../types/index';
 
-//const baseURL:string = 'http://127.0.0.1:5000';
-const baseURL:string = 'https://dreamzyapi.onrender.com'
+const baseURL = import.meta.env.VITE_API_URL || 'https://dreamzyapi.onrender.com';
+const timeout = 90_000;
 const userEndpoint:string = '/users'
 const tokenEndpoint:string = '/token'
 const userDreamsEndpoint:string = '/mydreamz'
 const publicDreamsEndpoint:string = '/getdreamz'
 const interpretationEndpoint:string = '/interpretations'
 
-const apiClientNoAuth = () => axios.create({
-    baseURL: baseURL
-})
-const apiClientBasicAuth = (username:string, password:string) => axios.create({
+function makeClient(config: Parameters<typeof axios.create>[0]) {
+    const client = axios.create(config);
+    client.interceptors.response.use(response => {
+        if (response.status !== 204 && !String(response.headers['content-type'] || '').includes('application/json')) {
+            throw new Error('Dreamzy is still starting or temporarily unavailable. Please try again shortly.');
+        }
+        return response;
+    });
+    return client;
+}
+
+function requestError(err: unknown): string {
+    if (axios.isAxiosError(err)) {
+        const serverError = err.response?.data?.error;
+        if (typeof serverError === 'string' && serverError) return serverError;
+        if (!err.response) return 'Unable to reach Dreamzy. The server may be waking up; please try again shortly.';
+        return 'Dreamzy could not complete the request. Please try again.';
+    }
+    return err instanceof Error ? err.message : 'Something went wrong';
+}
+
+const apiClientNoAuth = () => makeClient({
     baseURL: baseURL,
+    timeout
+})
+const apiClientBasicAuth = (username:string, password:string) => makeClient({
+    baseURL: baseURL,
+    timeout,
     headers: {
         Authorization: 'Basic ' + btoa(username + ':' + password)
     }
 })
-const apiClientTokenAuth = (token:string) => axios.create({
+const apiClientTokenAuth = (token:string) => makeClient({
     baseURL: baseURL,
+    timeout,
     headers: {
         Authorization: 'Bearer ' + token
     }
@@ -36,6 +60,7 @@ const apiClientTokenAuth = (token:string) => axios.create({
 type APIResponse<T> = {
     data?: T,
     error?: string
+    status?: number
 }
 
 async function register(newUserData:UserFormDataType): Promise<APIResponse<UserType>> {
@@ -52,11 +77,7 @@ async function register(newUserData:UserFormDataType): Promise<APIResponse<UserT
         const response = await apiClientNoAuth().post(userEndpoint, registerData);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.response?.data.error
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -67,29 +88,18 @@ async function login(username: string, password: string): Promise<APIResponse<To
         const response = await apiClientBasicAuth(username, password).get(tokenEndpoint);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.response?.data.error
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
 
 async function getMe(token: string): Promise<APIResponse<UserType>> {
-    let data;
-    let error;
-    try{
+    try {
         const response = await apiClientTokenAuth(token).get(userEndpoint + '/me');
-        data = response.data
-    } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.response?.data.error
-        } else {
-            error = 'Something went wrong'
-        }
+        return { data: response.data, status: response.status };
+    } catch (err) {
+        return { error: requestError(err), status: axios.isAxiosError(err) ? err.response?.status : undefined };
     }
-    return { data, error }
 }  
 
 async function getAllDreams(token: string): Promise<APIResponse<DreamType[]>> {
@@ -99,11 +109,7 @@ async function getAllDreams(token: string): Promise<APIResponse<DreamType[]>> {
         const response = await apiClientTokenAuth(token).get(publicDreamsEndpoint);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.message
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -115,11 +121,7 @@ async function getUserDreams(token:string): Promise<APIResponse<DreamType[]>> {
         const response = await apiClientTokenAuth(token).get(userDreamsEndpoint);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.message
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -138,11 +140,7 @@ async function editDreamById(token:string,dreamId:number, dream:DreamFormDataTyp
         const response = await apiClientTokenAuth(token).put(userDreamsEndpoint + '/' + dreamId, dreamData);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.message
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -153,11 +151,7 @@ async function getDreamById(token:string, dreamId:number): Promise<APIResponse<D
         const response = await apiClientTokenAuth(token).get(userDreamsEndpoint + '/' + dreamId);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.message
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 
@@ -176,11 +170,7 @@ async function createDream(token:string, dream:DreamFormDataType): Promise<APIRe
         const response = await apiClientTokenAuth(token).post(userDreamsEndpoint, dreamData);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.message
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 
@@ -192,11 +182,7 @@ async function likeDream(token: string, dreamId:number):Promise<APIResponse<Drea
         const response = await apiClientTokenAuth(token).post(publicDreamsEndpoint + '/' + dreamId + '/sendlike');
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.message
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -208,11 +194,7 @@ async function deleteDreamById(token:string, dreamId:number): Promise<APIRespons
         const response = await apiClientTokenAuth(token).delete(userDreamsEndpoint + '/' + dreamId);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.message
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -227,11 +209,7 @@ async function addInterpretation(token:string,  interpretation:InterpretationFor
         const response = await apiClientTokenAuth(token).post(interpretationEndpoint,interpData);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.message
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -249,11 +227,7 @@ async function updateUserData(token: string, updatedUserData:Partial<UserFormDat
         const response = await apiClientTokenAuth(token).put(userEndpoint, convertUserData);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.response?.data.error
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -264,11 +238,7 @@ async function updateInterpretation(token: string, interpretationId:number, inte
         const response = await apiClientTokenAuth(token).put(interpretationEndpoint + '/' + interpretationId, interpretation);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.response?.data.error
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -280,11 +250,7 @@ async function deleteUserData(token: string): Promise<APIResponse<string>> {
         const response = await apiClientTokenAuth(token).delete(userEndpoint);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.response?.data.error
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -295,11 +261,7 @@ async function addFriend(token: string, userId:number, friendId:number): Promise
         const response = await apiClientTokenAuth(token).post(userEndpoint + '/' + userId + '/friends/' + friendId);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.response?.data.error
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -311,11 +273,7 @@ async function sendMessage(token: string,userId:number, message:MessageDataType)
         const response = await apiClientTokenAuth(token).post(userEndpoint + '/messages/' + userId, message);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.response?.data.error
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -327,11 +285,7 @@ async function getMessages(token: string, userId: number): Promise<APIResponse<R
         const response = await apiClientTokenAuth(token).get(userEndpoint + '/messages/' + userId);
         data = response.data
     } catch(err) {
-        if (axios.isAxiosError(err)){
-            error = err.response?.data.error
-        } else {
-            error = 'Something went wrong'
-        }
+        error = requestError(err)
     }
     return { data, error }
 }
@@ -354,3 +308,4 @@ export {
     sendMessage,
     getMessages
 }
+

@@ -24,6 +24,7 @@ export default function Login({ flashMessage, logUserIn }: LoginProps) {
     )
 
     const [seePassword, setSeePassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setUserFormData({...userFormData, [e.target.name]: e.target.value })
@@ -32,17 +33,21 @@ export default function Login({ flashMessage, logUserIn }: LoginProps) {
     const handleFormSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         
-        const response = await login(userFormData.username!, userFormData.password!)
-        if (response.error){
-            flashMessage(response.error, 'danger')
-        } else {
-            const token = response.data!.token;
-            //const tokenExp = response.data!.tokenExpiration;
-            localStorage.setItem('token', token);
-            localStorage.setItem('currentUser', JSON.stringify(response.data));
+        if (isSubmitting) return;
+        setIsSubmitting(true);
+        try {
+            const response = await login(userFormData.username!, userFormData.password!);
+            if (!response.data?.token) {
+                flashMessage(response.error || 'Could not sign in. Please try again.', 'danger');
+                return;
+            }
+            localStorage.setItem('token', response.data.token);
+            localStorage.removeItem('currentUser');
             logUserIn();
-            flashMessage("You have successfully logged in", 'success');
-            navigate('/')
+            flashMessage('You have successfully logged in', 'success');
+            navigate('/');
+        } finally {
+            setIsSubmitting(false);
         }
     }
 
@@ -61,7 +66,7 @@ export default function Login({ flashMessage, logUserIn }: LoginProps) {
                             <InputGroup.Text onClick={() => setSeePassword(!seePassword)}><i className={seePassword ? 'bi bi-eye-slash' : 'bi bi-eye'}></i></InputGroup.Text>
                         </InputGroup>
 
-                        <Button type='submit' variant='outline-primary' className='w-100 mt-3'>Log In</Button>
+                        <Button type='submit' variant='outline-primary' className='w-100 mt-3' disabled={isSubmitting}>{isSubmitting ? 'Signing in…' : 'Log In'}</Button>
                     </Form>
                 </Card.Body>
             </Card>

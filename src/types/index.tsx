@@ -22,7 +22,7 @@ export type DreamType = {
     logDate:string,
     user_id:number,
     isPublic:string
-    author:UserType,
+    author:Pick<UserType, 'id' | 'username'>,
     allowed_users?:number[],
     dream_date:string,
     keywords:string[]|undefined,
