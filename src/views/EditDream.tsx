@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getUserDreams, deleteDreamById, editDreamById } from '../lib/apiWrapper';
+import { getDreamById, deleteDreamById, editDreamById } from '../lib/apiWrapper';
 import Button from 'react-bootstrap/Button';
 import Card from 'react-bootstrap/Card';
 import Form from 'react-bootstrap/Form';
@@ -18,33 +18,29 @@ export default function EditDream({ flashMessage, currentUser }: EditDreamProps)
     const { dreamId } = useParams();
     const navigate = useNavigate();
 
-    const [dreamToEditData, setDreamToEditData] = useState<DreamFormDataType>({id: 0,dream: '', isPublic: 'PRIVVATE', sleepStart: '',sleepEnd:'', keywords: ['']})
+    const [dreamToEditData, setDreamToEditData] = useState<DreamFormDataType>({id: 0,dream: '', isPublic: 'PRIVATE', sleepStart: '',sleepEnd:'', keywords: ['']})
     const [showModal, setShowModal] = useState(false);
 
     const openModal = () => setShowModal(true);
     const closeModal = () => setShowModal(false);
     
-    useEffect( () => {
-        async function getDreams(){
-            const token = localStorage.getItem('token') || '';
-            const response = await getUserDreams(token);
-            if (response.data){
-                const dreams = response.data
-                const dream = dreams.find((q) => q.id === parseInt(dreamId!));
-                console.log(dream);
-                    {dream && setDreamToEditData({id: dream.id, dream: dream.dream,  isPublic: dream.isPublic, sleepStart: dream.sleepStart,sleepEnd: dream.sleepEnd, keywords: dream.keywords!})}
-                
-            } else if(response.error){
-                flashMessage(response.error, 'danger');
-                navigate('/')
-            } else {
-                flashMessage("Something went wrong", 'warning')
-                navigate('/')
-            }
+    useEffect(() => {
+        let active = true;
+        const token = localStorage.getItem('token');
+        if (token && currentUser) {
+            getDreamById(token, Number(dreamId)).then(response => {
+                if (!active || localStorage.getItem('token') !== token) return;
+                if (response.data) {
+                    const dream = response.data;
+                    setDreamToEditData({id: dream.id, dream: dream.dream, isPublic: dream.isPublic, sleepStart: dream.sleepStart, sleepEnd: dream.sleepEnd, keywords: dream.keywords ?? []});
+                } else {
+                    flashMessage(response.error || 'Could not find this dream.', 'danger');
+                    navigate('/');
+                }
+            });
         }
-
-        getDreams()
-    }, [dreamId, currentUser, flashMessage, navigate] )
+        return () => { active = false; };
+    }, [dreamId, currentUser, flashMessage, navigate]);
 
     const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         setDreamToEditData({...dreamToEditData, [event.target.name]:event.target.value })
@@ -73,6 +69,7 @@ export default function EditDream({ flashMessage, currentUser }: EditDreamProps)
         }
     }
 
+    if (!currentUser || !dreamToEditData.id || dreamToEditData.id !== Number(dreamId)) return null;
     return (
         <>
             <Card className='my-3'>

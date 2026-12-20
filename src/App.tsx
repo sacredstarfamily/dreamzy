@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Routes, Route } from 'react-router-dom'
 import Container from 'react-bootstrap/Container'
 import { UserType, CategoryType } from './types'
@@ -31,44 +31,54 @@ import ViewInterpretation from './views/ViewInterpretaion';
 import Messages from './views/Messages';
 function App() {
   
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [sessionToken, setSessionToken] = useState<string|null>(() => localStorage.getItem('token'));
+  const isLoggedIn = Boolean(sessionToken);
   const [message, setMessage] = useState<string|undefined>(undefined);
   const [currentUser, setCurrentUser] = useState<UserType|null>(null);
   const [category, setCategory] = useState<CategoryType|undefined>(undefined);
+  const flashMessage = useCallback((newMessage:string|undefined, newCategory:CategoryType|undefined) => {
+    setMessage(newMessage);
+    setCategory(newCategory);
+  }, []);
   useEffect(() => {
-    async function getLoggedInUser(){
-            const token = localStorage.getItem('token');
-            if (token){
-                const response = await getMe(token);
-                if (response.data){
-                    setCurrentUser(response.data)
-                    localStorage.setItem('currentUser', JSON.stringify(response.data))
-                    setIsLoggedIn(true);
-
-                } else {
-                    setIsLoggedIn(false);
-                    setCurrentUser(null);
-                    localStorage.removeItem('currentUser');
-                }
-            }
+    let active = true;
+    if (!sessionToken) {
+      setCurrentUser(null);
+      return;
+    }
+    async function getLoggedInUser() {
+      const token = sessionToken!;
+      const response = await getMe(token);
+      if (!active || localStorage.getItem('token') !== token) return;
+      if (response.data) {
+        setCurrentUser(response.data);
+        localStorage.setItem('currentUser', JSON.stringify(response.data));
+      } else if (response.status === 401 || response.status === 403) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('tokenExp');
+        localStorage.removeItem('currentUser');
+        setCurrentUser(null);
+        setSessionToken(null);
+        flashMessage('Your session has expired. Please log in again.', 'warning');
+      } else {
+        flashMessage(response.error || 'Unable to verify your session. Please try refreshing.', 'warning');
+      }
     }
     getLoggedInUser();
-  }, [isLoggedIn])
+    return () => { active = false; };
+  }, [sessionToken, flashMessage]);
   const logUserIn = () => {
-    setIsLoggedIn(true);
-}
-const flashMessage = (newMessage:string|undefined, newCategory:CategoryType|undefined) => {
-  setMessage(newMessage);
-  setCategory(newCategory);
-}
-const logUserOut = () => {
-  setIsLoggedIn(false);
-  setCurrentUser(null);
-  localStorage.removeItem('token');
-  localStorage.removeItem('tokenExp');
-  localStorage.removeItem('currentUser');
-  flashMessage('You have successfully logged out', 'success');
-}
+    setCurrentUser(null);
+    setSessionToken(localStorage.getItem('token'));
+  };
+  const logUserOut = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('tokenExp');
+    localStorage.removeItem('currentUser');
+    setCurrentUser(null);
+    setSessionToken(null);
+    flashMessage('You have successfully logged out', 'success');
+  };
 const network = WalletAdapterNetwork.Devnet;
 
     const endpoint = useMemo(() => clusterApiUrl(network), [network]);

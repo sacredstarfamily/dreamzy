@@ -12,28 +12,26 @@ type DreamsProps = {
 export default function Dreams({currentUser, flashMessage}: DreamsProps) { 
     
     const [dreams, setDreams] = useState<DreamType[]>([]);
-    const [fetchDreamData] = useState(true);
     useEffect(() => {
-        async function fetchData(){
+        let active = true;
+        setDreams([]);
+        if (!currentUser) return;
+        async function fetchData() {
             const token = localStorage.getItem('token');
-            if(token){
+            if (!token) return;
             const response = await getUserDreams(token);
-            if (response.data){
-                const dream = response.data;
-                console.log(dream)
-                setDreams(dream)
-            }
-        } else {
-            flashMessage('No token found', 'danger')
-        }
+            if (!active || localStorage.getItem('token') !== token) return;
+            if (response.data) setDreams(response.data);
+            else if (response.error) flashMessage(response.error, 'danger');
         }
         fetchData();
-    }, [fetchDreamData, flashMessage]);
+        return () => { active = false; };
+    }, [currentUser, flashMessage]);
 
     return (
         <>
         <h1 className="text-center">Your Dreams</h1>
-        {dreams.map((dream) => <DreamCard key={dream.id} dream={dream} currentUser={currentUser}/>)}
+        {currentUser && dreams.filter(dream => dream.user_id === currentUser.id).map((dream) => <DreamCard key={dream.id} dream={dream} currentUser={currentUser}/>)}
         </>
     )
 }

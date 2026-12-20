@@ -14,22 +14,15 @@ type DreamCardProps = {
 }
 
 export default function DreamCard({ dream, currentUser }: DreamCardProps) {
-    const [interpretable, setInterpretable] = useState<boolean>(false);
-    useEffect(() => {
-        if(dream.author.id === currentUser?.id && dream.isPublic === 'PUBLIC'){
-            setInterpretable(true);
-        } else if(dream.isPublic === 'EXCLUSIVE' && dream.allowed_users?.includes(currentUser!.id)){
-            setInterpretable(true);
-        }
-    }, [dream, currentUser])
+    const interpretable = Boolean(currentUser && dream.isPublic === 'PUBLIC');
+    const [likes, setLikes] = useState(dream.likes ?? 0);
+    useEffect(() => setLikes(dream.likes ?? 0), [dream.id, dream.likes]);
     async function likeUDream(){
         const token = localStorage.getItem('token');
         if(token){
             const response = await likeDream(token, dream.id);
-            if(response.error){
-                console.log(response.error)
-            } else {
-                console.log(response.data)
+            if (response.data && localStorage.getItem('token') === token) {
+                setLikes(response.data.likes ?? 0);
             }
         }
     }
@@ -55,9 +48,9 @@ export default function DreamCard({ dream, currentUser }: DreamCardProps) {
                 <Card.Subtitle className="text-center mt-2">Created By: { dream.author.username }</Card.Subtitle>
         <div className="buttonContainer">
        
-        <button onClick={likeUDream} className="likeBtn">
+        <button onClick={likeUDream} className="likeBtn" disabled={!currentUser || dream.isPublic !== 'PUBLIC'}>
         <img src={thumbsup} alt="thumbs up" className="likebtn" />
-        <p className="liketext">{ dream.likes } Likes</p>
+        <p className="liketext">{ likes } Likes</p>
         </button>
         
         

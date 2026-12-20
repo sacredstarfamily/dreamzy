@@ -60,6 +60,7 @@ const apiClientTokenAuth = (token:string) => makeClient({
 type APIResponse<T> = {
     data?: T,
     error?: string
+    status?: number
 }
 
 async function register(newUserData:UserFormDataType): Promise<APIResponse<UserType>> {
@@ -93,15 +94,12 @@ async function login(username: string, password: string): Promise<APIResponse<To
 }
 
 async function getMe(token: string): Promise<APIResponse<UserType>> {
-    let data;
-    let error;
-    try{
+    try {
         const response = await apiClientTokenAuth(token).get(userEndpoint + '/me');
-        data = response.data
-    } catch(err) {
-        error = requestError(err)
+        return { data: response.data, status: response.status };
+    } catch (err) {
+        return { error: requestError(err), status: axios.isAxiosError(err) ? err.response?.status : undefined };
     }
-    return { data, error }
 }  
 
 async function getAllDreams(token: string): Promise<APIResponse<DreamType[]>> {
