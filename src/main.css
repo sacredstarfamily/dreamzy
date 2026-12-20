@@ -163,3 +163,53 @@ textarea.form-control { resize: vertical; line-height: 1.6; }
   .hero-art-compact { width: 160px; flex-basis: 160px; margin-inline: auto; }
   .hero-art-compact .dream-scene { width: 160px; }
 }
+
+/* Dreamzy Glow: a restrained cyan halo around the original brand artwork.
+   Keep the source image, lettering, sheep animation, and responsive geometry. */
+.navbar-brand img {
+  outline: 1px solid #c2ffff9c;
+  outline-offset: 1px;
+  box-shadow: 0 0 12px #56edee45;
+}
+.auth-art img {
+  outline: 2px solid #b9ffffaa;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #56edee12, 0 0 28px #56edee55;
+}
+.hero-art:not(.hero-art-compact) {
+  background: radial-gradient(ellipse at 50% 44%, #56edee1c, transparent 68%);
+}
+.hero-art::before { border-color: #56edee36; }
+.dream-scene {
+  border: 1px solid #c2ffffcc;
+  box-shadow: 0 0 0 5px #c2ffff24, 0 0 0 10px #56edee12,
+              0 0 32px 5px #56edee45, 0 20px 60px #020e2280;
+}
+.dream-scene-logo {
+  outline: 2px solid #b9ffffaa;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px #c2ffff38, 0 0 24px #56edee65;
+}
+.hero-art-compact .dream-scene {
+  box-shadow: 0 0 0 3px #c2ffff24, 0 0 18px #56edee38;
+}
+.hero-art-compact .dream-scene-logo {
+  outline-width: 1px;
+  box-shadow: 0 0 0 3px #c2ffff28, 0 0 12px #56edee50;
+}
+.animation-toggle { transition: color .2s ease, border-color .2s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-art:not(.hero-art-compact) .dream-scene:has(.dream-scene-sheep) {
+    animation: dreamzy-glow-breath 6s ease-in-out infinite;
+  }
+}
+@keyframes dreamzy-glow-breath {
+  0%, 100% {
+    box-shadow: 0 0 0 5px #c2ffff24, 0 0 0 10px #56edee12,
+                0 0 32px 5px #56edee45, 0 20px 60px #020e2280;
+  }
+  50% {
+    box-shadow: 0 0 0 5px #c2ffff36, 0 0 0 10px #56edee20,
+                0 0 42px 7px #56edee62, 0 20px 60px #020e2280;
+  }
+}
