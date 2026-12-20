@@ -298,7 +298,23 @@ async function getMessages(token: string, userId: number): Promise<APIResponse<R
     }
     return { data, error }
 }
+async function requestPasswordReset(email:string):Promise<APIResponse<{message:string}>> {
+    try {
+        const response=await apiClientNoAuth().post('/auth/forgot-password',{email});
+        return {data:response.data};
+    } catch(err){return {error:requestError(err)};}
+}
+
+async function resetPassword(token:string,password:string):Promise<APIResponse<{message:string}>> {
+    try {
+        const response=await apiClientNoAuth().post('/auth/reset-password',{token,password});
+        return {data:response.data};
+    } catch(err){return {error:requestError(err)};}
+}
+
 export {
+    requestPasswordReset,
+    resetPassword,
     register,
     login,
     getMe,
