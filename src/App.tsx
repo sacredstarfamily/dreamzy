@@ -44,10 +44,11 @@ function App() {
                     setCurrentUser(response.data)
                     localStorage.setItem('currentUser', JSON.stringify(response.data))
                     setIsLoggedIn(true);
-                    console.log(response.data);
+
                 } else {
                     setIsLoggedIn(false);
-                    console.warn(response.data);
+                    setCurrentUser(null);
+                    localStorage.removeItem('currentUser');
                 }
             }
     }
@@ -113,3 +114,4 @@ const network = WalletAdapterNetwork.Devnet;
 }
 
 export default App
+
