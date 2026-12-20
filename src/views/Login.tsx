@@ -66,6 +66,7 @@ export default function Login({ flashMessage, logUserIn }: LoginProps) {
                         <Button variant="secondary" type="button" onClick={()=>setSeePassword(v=>!v)} aria-label={seePassword?'Hide password':'Show password'} aria-pressed={seePassword}><i aria-hidden="true" className={'bi '+(seePassword?'bi-eye-slash':'bi-eye')}/></Button>
                     </InputGroup>
                 </Form.Group>
+                <p className="text-end mb-2"><Link to="/forgot-password">Forgot password?</Link></p>
                 <Button type="submit" className="w-100 mt-2" disabled={isSubmitting}>{isSubmitting?'Signing in…':'Log in'}</Button>
                 {isSubmitting && <p className="subtle mt-3" role="status">The server may need a moment to wake up.</p>}
             </Form>

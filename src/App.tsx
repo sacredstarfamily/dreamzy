@@ -9,6 +9,7 @@ import EmptyState from './components/EmptyState';
 import Home from './views/Home';
 import SignUp from './views/SignUp';
 import Login from './views/Login';
+import {ForgotPassword, ResetPassword} from './views/PasswordRecovery';
 import Dreams from './views/Dreams';
 import EditDream from './views/EditDream';
 import Profile from './views/Profile';
@@ -70,6 +71,8 @@ function App(){
                 <Route path="/" element={loggedIn?protectedPage(<Home isLoggedIn currentUser={currentUser} flashMessage={flashMessage}/>):<Home isLoggedIn={false} currentUser={null} flashMessage={flashMessage}/>}/>
                 <Route path="/signup" element={loggedIn?<Navigate to="/" replace/>:<SignUp flashMessage={flashMessage} logUserIn={logUserIn}/>}/>
                 <Route path="/login" element={loggedIn?<Navigate to="/" replace/>:<Login flashMessage={flashMessage} logUserIn={logUserIn}/>}/>
+                <Route path="/forgot-password" element={<ForgotPassword/>}/>
+                <Route path="/reset-password" element={<ResetPassword onReset={()=>{clearSession();flashMessage('Password reset successfully. Log in with your new password.','success');}}/>}/>
                 <Route path="/profile" element={protectedPage(<Profile currentUser={currentUser} flashMessage={flashMessage} onUpdated={updateUser} onDeleted={clearSession}/>)}/>
                 <Route path="/dreams" element={protectedPage(<Dreams currentUser={currentUser} flashMessage={flashMessage}/>)}/>
                 <Route path="/dreams/:dreamId" element={protectedPage(<EditDream currentUser={currentUser} flashMessage={flashMessage}/>)}/>
